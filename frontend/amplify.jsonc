@@ -1,0 +1,9 @@
+{
+  "name": "fogguard",
+  "deploy": {
+    "install": "npm ci --no-audit --no-fund",
+    "build": "npm run build",
+    "output_directory": "dist/client"
+  },
+  "spa_fallback": "/index.html"
+}

@@ -5,18 +5,17 @@ applications:
       variables:
         VITE_API_BASE_URL: https://l5hez067a8.execute-api.ap-south-1.amazonaws.com
     frontend:
-      buildPath: /
       phases:
         preBuild:
           commands:
-            - npm install --prefix frontend --no-audit --no-fund
+            - npm ci --no-audit --no-fund
         build:
           commands:
-            - npm run build --prefix frontend
+            - npm run build
       artifacts:
-        baseDirectory: frontend/dist/client
+        baseDirectory: dist/client
         files:
           - "**/*"
       cache:
         paths:
-          - frontend/node_modules/**/*
+          - node_modules/**/*

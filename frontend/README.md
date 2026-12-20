@@ -39,20 +39,24 @@ The TanStack Start build runs in SPA mode and writes its static shell to
 `frontend/dist` or `frontend/dist/server`.
 
 The repository-root `amplify.yml` contains the monorepo build settings for
-Amplify Hosting. The root `amplify.jsonc` additionally configures the SPA
-fallback for current Amplify deployments. For an existing Amplify Hosting app,
+legacy Amplify Hosting. `frontend/amplify.jsonc` configures the build and SPA
+fallback for current Amplify deployments. The app root is `frontend`; commands
+and artifact paths are relative to that directory. For an existing Amplify app,
 set its monorepo app root to `frontend` (and `AMPLIFY_MONOREPO_APP_ROOT=frontend`
 if the console does not set it automatically), then add
 `VITE_API_BASE_URL=https://l5hez067a8.execute-api.ap-south-1.amazonaws.com` to
 the app's build environment if it is not already provided by the build spec.
-The equivalent legacy Hosting rewrite is `/<*>` to `/index.html` with status
-`200`; place it after any more-specific rewrite rules.
+For legacy Amplify Hosting, add its SPA rewrite rule after any more-specific
+rules: source
+`</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>`,
+target `/index.html`, status `200`.
 
 The deployed API must also allow the exact frontend origin
 `https://fogguard-l1tjzo.amplify.app` for browser requests. The existing
 `backend/samconfig.toml` now includes it in the SAM `Origins` parameter; the
 live API will not use this change until the backend stack is redeployed and its
-change set is reviewed.
+change set is reviewed. From the repository root, run `sam deploy` in
+`backend/` and approve the reviewed change set before testing live API calls.
 
 Do not deploy the `dist/server` output: the frontend uses no server functions
 or server-only route loaders, and its route data calls the API Gateway directly
