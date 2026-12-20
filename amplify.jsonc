@@ -1,9 +1,0 @@
-{
-  "name": "fogguard",
-  "deploy": {
-    "install": "npm install --prefix frontend --no-audit --no-fund",
-    "build": "npm run build --prefix frontend",
-    "output_directory": "frontend/dist/client"
-  },
-  "spa_fallback": "/index.html"
-}
