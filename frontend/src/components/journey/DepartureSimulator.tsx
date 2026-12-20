@@ -12,6 +12,10 @@ import { riskMeta } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import type { DepartureCandidate } from "@/types/journey";
 
+function isSuitable(candidate: DepartureCandidate) {
+  return candidate.feasible && candidate.eligible !== false;
+}
+
 interface DepartureSimulatorProps {
   candidates: DepartureCandidate[];
   selected: DepartureCandidate;
@@ -51,7 +55,7 @@ export function DepartureSimulator({
   const tag =
     selected.id === recommendedId
       ? "Recommended"
-      : !selected.feasible
+      : reason
         ? "Not suitable"
         : selected.id === original?.id
           ? "Your plan"
@@ -177,7 +181,7 @@ export function DepartureSimulator({
                 <button
                   type="button"
                   onClick={() => onSelect(candidate.id)}
-                  aria-label={`${time}, ${score === null ? "no risk score" : `risk ${score}, ${meta.label}`}${isRecommended ? ", recommended" : ""}${candidate.feasible ? "" : ", not suitable"}`}
+                  aria-label={`${time}, ${score === null ? "no risk score" : `risk ${score}, ${meta.label}`}${isRecommended ? ", recommended" : ""}${isSuitable(candidate) ? "" : ", not suitable"}`}
                   aria-current={isSelected}
                   className="group flex h-full w-full items-end justify-center rounded-t-md px-[3px] focus-visible:outline-offset-0"
                 >
@@ -186,7 +190,7 @@ export function DepartureSimulator({
                       "relative block w-full max-w-9 rounded-t-[5px] transition-[opacity,filter] duration-200",
                       score === null
                         ? "border border-b-0 border-dashed border-risk-unknown bg-muted"
-                        : candidate.feasible
+                        : isSuitable(candidate)
                           ? meta.bg
                           : "fg-hatch",
                       isSelected ? "opacity-100" : "opacity-50 group-hover:opacity-85",
@@ -271,7 +275,7 @@ export function DepartureSimulator({
             Your plan
           </span>
         )}
-        {candidates.some((candidate) => !candidate.feasible) && (
+        {candidates.some((candidate) => !isSuitable(candidate)) && (
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
