@@ -17,7 +17,7 @@ import type { RouteSegment } from "@/types/journey";
 const QUALITY_LABEL: Record<string, string> = {
   available: "Available",
   partial: "Partial",
-  unavailable: "Unavailable",
+  missing: "Missing",
 };
 
 export function dataQualityLabel(segment: RouteSegment): string {
@@ -33,7 +33,7 @@ function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string;
     <div className="flex min-w-0 items-center gap-2">
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0">
-        <dt className="truncate text-[11px] leading-4 text-muted-foreground">{label}</dt>
+        <dt className="truncate text-xs leading-4 text-muted-foreground">{label}</dt>
         <dd className="truncate text-sm font-medium tabular-nums">{value}</dd>
       </div>
     </div>
@@ -72,7 +72,7 @@ export function SegmentMetrics({
         />
         <Metric icon={Cloud} label="Condition" value={weatherLabel(segment.weather_code)} />
         {segment.aqi !== null && (
-          <Metric icon={Gauge} label="US AQI" value={`${Math.round(segment.aqi)} AQI`} />
+          <Metric icon={Gauge} label="Air quality" value={`${Math.round(segment.aqi)} AQI`} />
         )}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
@@ -121,7 +121,7 @@ export function SegmentSummary({
           <dd className="font-medium tabular-nums">{formatNumber(segment.humidity_pct, " %")}</dd>
         </div>
       </dl>
-      <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+      <p className="mt-2 text-xs leading-4 text-muted-foreground">
         {readingLabel(segment)}
         {segment.forecast_time ? ` for ${formatTime(segment.forecast_time, timezone)}` : ""} · Data:{" "}
         {dataQualityLabel(segment).toLowerCase()}

@@ -35,6 +35,9 @@ const DESTINATION_ICON = L.divIcon({
   html: `<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c7-9.5 12-15.6 12-22.5C28 9.6 22.6 4 16 4S4 9.6 4 16.5C4 23.400 9 29.500 16 39Z" fill="var(--primary)" stroke="var(--card)" stroke-width="2"/><circle cx="16" cy="16.500" r="4.500" fill="var(--card)"/></svg>`,
 });
 
+/** Room for the chips above, the legend below and the labels to the right of the route. */
+const FIT: L.FitBoundsOptions = { paddingTopLeft: [36, 56], paddingBottomRight: [84, 56] };
+
 function checkpointIcon(segment: RouteSegment, selected: boolean) {
   const size = selected ? "size-5 ring-4 ring-primary/30" : "size-3.5";
   return L.divIcon({
@@ -66,7 +69,7 @@ function SegmentLine({
     if (!(element instanceof SVGElement)) return;
     element.setAttribute("pathLength", "1");
     element.setAttribute("data-risk", segment.risk_level);
-    element.style.setProperty("--fg-delay", `${index * 110}ms`);
+    element.style.setProperty("--fg-delay", `${index * 55}ms`);
   }, [segment.risk_level, index]);
 
   if (positions.length < 2) return null;
@@ -97,6 +100,28 @@ function SegmentLine({
   );
 }
 
+/**
+ * Visibility labels that fit at the current zoom. The lowest readings are placed
+ * first, so the stretches with the poorest visibility always keep their label.
+ */
+function pickLabels(map: L.Map, segments: RouteSegment[]): Set<string> {
+  const placed: L.Point[] = [];
+  const ids = new Set<string>();
+  const ranked = segments
+    .filter((segment) => segment.visibility_m !== null)
+    .sort((a, b) => (a.visibility_m ?? 0) - (b.visibility_m ?? 0));
+  for (const segment of ranked) {
+    const point = map.latLngToContainerPoint([segment.latitude, segment.longitude]);
+    const clashes = placed.some(
+      (other) => Math.abs(other.y - point.y) < 26 && Math.abs(other.x - point.x) < 72,
+    );
+    if (clashes) continue;
+    placed.push(point);
+    ids.add(segment.id);
+  }
+  return ids;
+}
+
 function MapBridge({
   onReady,
   bounds,
@@ -115,7 +140,7 @@ function MapBridge({
   }, [map, onReady]);
 
   useEffect(() => {
-    if (bounds) map.fitBounds(bounds, { padding: [56, 56] });
+    if (bounds) map.fitBounds(bounds, FIT);
     // Refit only when a different route is shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, routeKey]);
@@ -168,6 +193,7 @@ export default function RouteMap({
   wheelZoom = true,
   idleCard,
   floatingCardClassName,
+  caption,
   className,
 }: RouteMapProps) {
   const [map, setMap] = useState<L.Map | null>(null);
@@ -193,7 +219,7 @@ export default function RouteMap({
   );
 
   const fitRoute = useCallback(() => {
-    if (map && bounds) map.fitBounds(bounds, { padding: [56, 56] });
+    if (map && bounds) map.fitBounds(bounds, FIT);
   }, [map, bounds]);
 
   useEffect(() => {
@@ -204,6 +230,17 @@ export default function RouteMap({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [fullscreen]);
+
+  const [labelIds, setLabelIds] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!map) return;
+    const update = () => setLabelIds(pickLabels(map, segments));
+    update();
+    map.on("zoomend resize", update);
+    return () => {
+      map.off("zoomend resize", update);
+    };
+  }, [map, segments]);
 
   const icons = useMemo(
     () => segments.map((segment) => checkpointIcon(segment, segment.id === selectedId)),
@@ -220,7 +257,7 @@ export default function RouteMap({
       <MapContainer
         center={[28, 77.6]}
         zoom={8}
-        {...(bounds ? { bounds, boundsOptions: { padding: [56, 56] as [number, number] } } : {})}
+        {...(bounds ? { bounds, boundsOptions: FIT } : {})}
         zoomControl={false}
         scrollWheelZoom={wheelZoom || fullscreen}
         className="h-full w-full"
@@ -255,9 +292,17 @@ export default function RouteMap({
               alt={`Checkpoint: ${segment.name}`}
               eventHandlers={{ click: () => onSelect(segment.id) }}
             >
-              <Tooltip permanent direction="right" offset={[8, 0]} className="fg-label" opacity={1}>
-                {formatVisibility(segment.visibility_m)}
-              </Tooltip>
+              {labelIds.has(segment.id) && (
+                <Tooltip
+                  permanent
+                  direction="right"
+                  offset={[8, 0]}
+                  className="fg-label"
+                  opacity={1}
+                >
+                  {formatVisibility(segment.visibility_m)}
+                </Tooltip>
+              )}
             </Marker>
           );
         })}
@@ -271,9 +316,17 @@ export default function RouteMap({
             zIndexOffset={500}
             eventHandlers={{ click: () => onSelect(first.id) }}
           >
-            <Tooltip permanent direction="right" offset={[12, 0]} className="fg-label" opacity={1}>
-              {formatVisibility(first.visibility_m)}
-            </Tooltip>
+            {labelIds.has(first.id) && (
+              <Tooltip
+                permanent
+                direction="right"
+                offset={[12, 0]}
+                className="fg-label"
+                opacity={1}
+              >
+                {formatVisibility(first.visibility_m)}
+              </Tooltip>
+            )}
           </Marker>
         )}
         {destination && (
@@ -292,7 +345,14 @@ export default function RouteMap({
       <div className="pointer-events-none absolute inset-0 z-[1000] p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col items-start gap-2">
-            {demo && <DemoBadge className="glass pointer-events-auto border-risk-moderate/40" />}
+            <div className="flex flex-wrap items-center gap-2">
+              {demo && <DemoBadge className="glass pointer-events-auto border-risk-moderate/40" />}
+              {caption && (
+                <p className="glass pointer-events-auto rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums">
+                  {caption}
+                </p>
+              )}
+            </div>
             {(selected || idleCard) && (
               <div
                 className={cn("glass pointer-events-auto rounded-2xl p-3", floatingCardClassName)}
@@ -341,9 +401,12 @@ export default function RouteMap({
 
         <ul
           aria-label="Risk legend"
-          className="glass pointer-events-auto absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-[11px] font-medium"
+          className="glass pointer-events-auto absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-xs font-medium"
         >
-          {RISK_ORDER.map((level) => (
+          {RISK_ORDER.filter(
+            (level) =>
+              level !== "unknown" || segments.some((segment) => segment.risk_level === "unknown"),
+          ).map((level) => (
             <li key={level} className="flex items-center gap-1.5">
               <span
                 aria-hidden="true"

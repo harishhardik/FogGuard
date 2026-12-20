@@ -15,5 +15,7 @@ export interface RouteMapProps {
   /** Shown in the floating card when no segment is selected. */
   idleCard?: ReactNode;
   floatingCardClassName?: string;
+  /** Short note pinned to the map, such as the departure time being shown. */
+  caption?: ReactNode;
   className?: string;
 }

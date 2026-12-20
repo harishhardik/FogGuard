@@ -1,10 +1,13 @@
-import { RotateCcw, Star, TriangleAlert } from "lucide-react";
+import { Info, RotateCcw, Star, TriangleAlert } from "lucide-react";
+import type { CSSProperties } from "react";
 
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { RiskBadge } from "@/components/RiskBadge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { formatTime } from "@/lib/format";
-import { tradeOff, unsuitableReason } from "@/lib/journeyInsights";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatNumber, formatTime, formatVisibility } from "@/lib/format";
+import { affectedSegments, tradeOff, unsuitableReason } from "@/lib/journeyInsights";
 import { riskMeta } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import type { DepartureCandidate } from "@/types/journey";
@@ -19,6 +22,17 @@ interface DepartureSimulatorProps {
   onSelect: (id: string) => void;
 }
 
+const SCALE = [75, 50, 25];
+
+function Metric({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 bg-card px-3 py-2.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-[15px] font-semibold tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
 export function DepartureSimulator({
   candidates,
   selected,
@@ -28,131 +42,246 @@ export function DepartureSimulator({
   timezone,
   onSelect,
 }: DepartureSimulatorProps) {
+  const count = Math.max(1, candidates.length);
   const index = Math.max(0, candidates.indexOf(selected));
   const reason = unsuitableReason(selected, deadline, timezone);
-  const labelEvery = candidates.length > 7 ? 2 : 1;
+  const labelEvery = Math.max(1, Math.ceil(count / 6));
+  const columns: CSSProperties = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
+  const atRecommended = !recommendedId || selected.id === recommendedId;
+  const tag =
+    selected.id === recommendedId
+      ? "Recommended"
+      : !selected.feasible
+        ? "Not suitable"
+        : selected.id === original?.id
+          ? "Your plan"
+          : null;
 
   return (
-    <section aria-labelledby="sim-title" className="surface p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0 basis-48 grow">
-          <h2 id="sim-title" className="text-sm font-semibold">
+    <section aria-labelledby="sim-title" className="@container border-b px-4 py-6 sm:px-6">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h2 id="sim-title" className="text-lg font-semibold tracking-tight">
             What if you left later?
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Drag to compare departure times. The map and checkpoints update with it.
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Drag the time. The map and readings follow.
           </p>
         </div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-8 shrink-0 rounded-full"
-          disabled={!recommendedId || selected.id === recommendedId}
+          className={cn("h-8 shrink-0 rounded-full px-2.5", atRecommended && "invisible")}
+          aria-hidden={atRecommended}
+          tabIndex={atRecommended ? -1 : 0}
           onClick={() => recommendedId && onSelect(recommendedId)}
+          aria-label="Reset to recommended"
         >
           <RotateCcw />
-          Reset to recommended
+          Reset
         </Button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div>
-          <p className="text-xs text-muted-foreground">Selected departure</p>
-          <p className="text-3xl leading-9 font-semibold tracking-tight tabular-nums">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Leave at</p>
+          <p className="mt-1 text-4xl leading-none font-semibold tracking-[-0.025em] tabular-nums">
             {formatTime(selected.departure_time, timezone)}
           </p>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Arrive{" "}
-            <span className="font-semibold text-foreground tabular-nums">
-              {formatTime(selected.arrival_time, timezone)}
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
+            <span>
+              Arrive{" "}
+              <span className="font-medium text-foreground">
+                {formatTime(selected.arrival_time, timezone)}
+              </span>
             </span>
-          </span>
-          <RiskBadge level={selected.risk_level} />
+            {tag && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className={cn(tag === "Recommended" && "font-medium text-primary")}>
+                  {tag}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-col items-end">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            Fog risk score
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="About the fog risk score"
+                  className="-m-1.5 flex size-7 items-center justify-center rounded-full hover:bg-accent hover:text-foreground"
+                >
+                  <Info className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64 leading-5">
+                An experimental planning indicator from 0 to 100, based on forecast conditions along
+                the route. It compares departure times with each other. It is not a probability of
+                an accident.
+              </TooltipContent>
+            </Tooltip>
+          </p>
+          <p
+            className="mt-1 text-4xl leading-none font-semibold tracking-[-0.025em] tabular-nums"
+            aria-label={
+              selected.risk_score === null
+                ? "Fog risk score unavailable"
+                : `Fog risk score ${selected.risk_score} out of 100`
+            }
+          >
+            <AnimatedNumber
+              value={selected.risk_score}
+              format={(value) => (value === null ? "—" : String(Math.round(value)))}
+            />
+            <span className="ml-1 text-sm font-normal tracking-normal text-muted-foreground">
+              / 100
+            </span>
+          </p>
+          <RiskBadge level={selected.risk_level} className="mt-2" />
         </div>
       </div>
 
-      <div className="mt-5 px-2">
-        <Slider
-          min={0}
-          max={Math.max(1, candidates.length - 1)}
-          step={1}
-          value={[index]}
-          disabled={candidates.length < 2}
-          onValueChange={(value) => {
-            const next = candidates[value[0] ?? 0];
-            if (next) onSelect(next.id);
-          }}
-          aria-label="Departure time"
-          aria-valuetext={formatTime(selected.departure_time, timezone)}
-          className="[&_[role=slider]]:size-6 [&_[role=slider]]:border-2 [&_[role=slider]]:border-primary [&_[role=slider]]:shadow-float"
-        />
-        <ol className="relative mt-3 h-12" aria-label="Departure options">
-          {candidates.map((candidate, position) => {
-            const left = candidates.length > 1 ? (position / (candidates.length - 1)) * 100 : 50;
-            const suitable = candidate.feasible && candidate.eligible !== false;
-            const isRecommended = candidate.id === recommendedId;
+      <div className="relative mt-4 pl-7">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-6 h-24">
+          {SCALE.map((tick) => (
+            <div
+              key={tick}
+              className="absolute inset-x-0 flex translate-y-1/2 items-center gap-2"
+              style={{ bottom: `${tick}%` }}
+            >
+              <span className="w-5 text-right text-[11px] leading-none text-muted-foreground tabular-nums">
+                {tick}
+              </span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          ))}
+        </div>
+
+        <ol
+          className="relative grid h-[120px] border-b pt-6"
+          style={columns}
+          aria-label="Fog risk score by departure time"
+        >
+          {candidates.map((candidate) => {
+            const meta = riskMeta(candidate.risk_level);
             const isSelected = candidate.id === selected.id;
+            const isRecommended = candidate.id === recommendedId;
+            const score = candidate.risk_score;
             const time = formatTime(candidate.departure_time, timezone);
             return (
-              <li
-                key={candidate.id}
-                className="absolute top-0 -translate-x-1/2"
-                style={{ left: `calc(8px + (100% - 16px) * ${left / 100})` }}
-              >
+              <li key={candidate.id} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelect(candidate.id)}
-                  aria-label={`${time}, ${riskMeta(candidate.risk_level).label} risk${isRecommended ? ", recommended" : ""}${suitable ? "" : ", not suitable"}`}
+                  aria-label={`${time}, ${score === null ? "no risk score" : `risk ${score}, ${meta.label}`}${isRecommended ? ", recommended" : ""}${candidate.feasible ? "" : ", not suitable"}`}
                   aria-current={isSelected}
-                  className="flex w-7 flex-col items-center gap-1 rounded-md py-0.5"
+                  className="group flex h-full w-full items-end justify-center rounded-t-md px-[3px] focus-visible:outline-offset-0"
                 >
-                  <span className="relative flex size-4 items-center justify-center">
-                    {isRecommended ? (
-                      <Star className="size-4 fill-primary text-primary" aria-hidden="true" />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "block size-2.5 rounded-full",
-                          suitable
-                            ? riskMeta(candidate.risk_level).bg
-                            : "border-2 border-risk-unknown bg-transparent",
-                        )}
-                      />
-                    )}
-                  </span>
                   <span
                     className={cn(
-                      "text-[10px] leading-3 whitespace-nowrap tabular-nums",
-                      isSelected ? "font-semibold text-foreground" : "text-muted-foreground",
-                      !isSelected &&
-                        (position % labelEvery !== 0 || Math.abs(position - index) === 1) &&
-                        "invisible",
-                      !suitable && "line-through decoration-risk-unknown",
+                      "relative block w-full max-w-9 rounded-t-[5px] transition-[opacity,filter] duration-200",
+                      score === null
+                        ? "border border-b-0 border-dashed border-risk-unknown bg-muted"
+                        : candidate.feasible
+                          ? meta.bg
+                          : "fg-hatch",
+                      isSelected ? "opacity-100" : "opacity-50 group-hover:opacity-85",
                     )}
+                    style={
+                      {
+                        height: `${score === null ? 100 : Math.max(4, Math.min(100, score))}%`,
+                        "--hatch": meta.cssVar,
+                      } as CSSProperties
+                    }
                   >
-                    {time.replace(/\s?(AM|PM)$/, "")}
+                    {isSelected && (
+                      <span className="absolute inset-x-[-12px] -top-5 text-center text-xs leading-4 font-semibold text-foreground tabular-nums">
+                        {score ?? "—"}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Star className="size-3 fill-primary text-primary" aria-hidden="true" /> Recommended
-          </span>
-          <span className="flex items-center gap-1">
+
+        <div className="mt-3" style={{ marginInline: `calc(${50 / count}% - 12px)` }}>
+          <Slider
+            min={0}
+            max={Math.max(1, candidates.length - 1)}
+            step={1}
+            value={[index]}
+            disabled={candidates.length < 2}
+            onValueChange={(value) => {
+              const next = candidates[value[0] ?? 0];
+              if (next) onSelect(next.id);
+            }}
+            aria-label="Departure time"
+            aria-valuetext={formatTime(selected.departure_time, timezone)}
+            className="h-6 cursor-pointer [&_[role=slider]]:size-6 [&_[role=slider]]:cursor-grab [&_[role=slider]]:border-2 [&_[role=slider]]:border-foreground [&_[role=slider]]:bg-card [&_[role=slider]]:shadow-float [&_[role=slider]]:transition-transform [&_[role=slider]]:hover:scale-110 [&_[role=slider]]:focus-visible:ring-4 [&_[role=slider]]:focus-visible:ring-ring/35 [&_[role=slider]]:active:scale-110 [&_[role=slider]]:active:cursor-grabbing [&>span:first-child]:h-1 [&>span:first-child]:bg-border [&>span:first-child>span]:bg-transparent"
+          />
+        </div>
+
+        <ol className="mt-1 grid" style={columns} aria-hidden="true">
+          {candidates.map((candidate, position) => {
+            const isSelected = candidate.id === selected.id;
+            const isRecommended = candidate.id === recommendedId;
+            const isOriginal = candidate.id === original?.id;
+            return (
+              <li key={candidate.id} className="flex min-w-0 flex-col items-center gap-1">
+                <span className="flex h-3.5 items-center justify-center">
+                  {isRecommended ? (
+                    <Star className="size-3.5 fill-primary text-primary" />
+                  ) : isOriginal ? (
+                    <span className="block size-2 rounded-full border-2 border-foreground" />
+                  ) : null}
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] leading-3 whitespace-nowrap tabular-nums",
+                    isSelected ? "font-semibold text-foreground" : "text-muted-foreground",
+                    !isSelected &&
+                      (position % labelEvery !== 0 || Math.abs(position - index) < labelEvery) &&
+                      "invisible",
+                  )}
+                >
+                  {formatTime(candidate.departure_time, timezone).replace(/\s?(AM|PM)$/, "")}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <Star className="size-3 fill-primary text-primary" aria-hidden="true" /> Recommended
+        </span>
+        {original && original.id !== recommendedId && (
+          <span className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="block size-2.5 rounded-full border-2 border-risk-unknown"
+              className="block size-2 rounded-full border-2 border-foreground"
+            />
+            Your plan
+          </span>
+        )}
+        {candidates.some((candidate) => !candidate.feasible) && (
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="fg-hatch block size-3 rounded-[3px]"
+              style={{ "--hatch": "var(--muted-foreground)" } as CSSProperties}
             />
             Not suitable
           </span>
-        </p>
-      </div>
+        )}
+      </p>
 
       {reason && (
         <p
@@ -165,9 +294,36 @@ export function DepartureSimulator({
           </span>
         </p>
       )}
-      <p className="mt-3 text-sm leading-6 text-muted-foreground" aria-live="polite">
+      <p className="mt-4 text-[15px] leading-6 text-pretty" aria-live="polite">
         {tradeOff(selected, original, timezone)}
       </p>
+
+      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @xl:grid-cols-4">
+        <Metric label="Lowest visibility">
+          <AnimatedNumber value={selected.minimum_visibility_m} format={formatVisibility} />
+        </Metric>
+        <Metric label="Avg. temperature">
+          <AnimatedNumber
+            value={selected.average_temperature_c}
+            format={(value) => formatNumber(value, " °C", 1)}
+          />
+        </Metric>
+        <Metric label="Max. humidity">
+          <AnimatedNumber
+            value={selected.maximum_humidity_pct}
+            format={(value) => formatNumber(value, " %")}
+          />
+        </Metric>
+        <Metric label="High-risk stretches">
+          {affectedSegments(selected)} of {selected.segments.length}
+        </Metric>
+      </dl>
+      {selected.coverage_pct !== null && selected.coverage_pct < 100 && (
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+          Forecast data covers {Math.round(selected.coverage_pct)}% of this route at this time.
+          Stretches without data are drawn as dashed grey lines and are left out of the score.
+        </p>
+      )}
     </section>
   );
 }
