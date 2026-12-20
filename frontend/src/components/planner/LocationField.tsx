@@ -19,6 +19,10 @@ interface LocationFieldProps {
   invalid?: boolean;
 }
 
+function locationLabel(value: LocationResult | null): string {
+  return value ? value.display_name || value.name : "";
+}
+
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -39,13 +43,13 @@ export function LocationField({
   invalid = false,
 }: LocationFieldProps) {
   const listId = useId();
-  const [text, setText] = useState(value?.name ?? "");
+  const [text, setText] = useState(() => locationLabel(value));
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrapper = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setText(value?.name ?? "");
+    setText(locationLabel(value));
   }, [value]);
 
   const query = useDebounced(text.trim(), 250);
@@ -74,7 +78,7 @@ export function LocationField({
 
   const choose = (result: LocationResult) => {
     onChange(result);
-    setText(result.name);
+    setText(locationLabel(result));
     setOpen(false);
   };
 

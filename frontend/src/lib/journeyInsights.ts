@@ -38,6 +38,20 @@ export function findRecommendedCandidate(analysis: JourneyAnalysis): DepartureCa
   );
 }
 
+/** Short status for comparison tables, distinguishing why a departure is ruled out. */
+export function candidateStatusLabel(
+  candidate: DepartureCandidate,
+  recommendedId: string | null,
+): string {
+  if (candidate.id === recommendedId) return "Recommended";
+  if (!candidate.feasible) return "Misses deadline";
+  if (candidate.eligible === false) return "Insufficient forecast data";
+  if (candidate.coverage_pct !== null && candidate.coverage_pct < 100) {
+    return "Meets deadline · partial data";
+  }
+  return "Meets deadline";
+}
+
 /** Why a candidate can't be used, in plain words. Null when it is suitable. */
 export function unsuitableReason(
   candidate: DepartureCandidate,

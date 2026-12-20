@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatTime, formatVisibility } from "@/lib/format";
+import { candidateStatusLabel } from "@/lib/journeyInsights";
 import { riskMeta } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import type { DepartureCandidate, RiskLevel } from "@/types/journey";
@@ -48,13 +49,6 @@ const BANDS: { from: number; to: number; level: RiskLevel }[] = [
   { from: 50, to: 75, level: "high" },
   { from: 75, to: 100, level: "severe" },
 ];
-
-function statusLabel(candidate: DepartureCandidate, recommendedId: string | null): string {
-  if (candidate.id === recommendedId) return "Recommended";
-  if (!candidate.feasible || candidate.eligible === false) return "Not suitable";
-  if (candidate.coverage_pct !== null && candidate.coverage_pct < 100) return "Partial data";
-  return "Suitable";
-}
 
 export function DepartureChart({
   candidates,
@@ -257,7 +251,7 @@ export function DepartureChart({
                         Recommended
                       </span>
                     ) : (
-                      statusLabel(candidate, recommendedId)
+                      candidateStatusLabel(candidate, recommendedId)
                     )}
                   </TableCell>
                 </TableRow>

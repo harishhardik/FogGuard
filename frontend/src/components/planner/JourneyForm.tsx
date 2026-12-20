@@ -25,7 +25,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   buildJourneyRequest,
   deadlineError,
+  departureRangeError,
   isValidTime,
+  latestForecastDate,
   sameLocation,
   valuesFromRequest,
   type PlannerValues,
@@ -85,6 +87,8 @@ const schema = z
     }
     const deadline = deadlineError(values);
     if (deadline) ctx.addIssue({ code: "custom", path: ["arriveBy"], message: deadline });
+    const range = departureRangeError(values);
+    if (range) ctx.addIssue({ code: "custom", path: [range.path], message: range.message });
   });
 
 const MODES: { value: TravelMode; label: string; icon: typeof Car }[] = [
@@ -144,6 +148,15 @@ export function JourneyForm() {
   const date = watch("date");
   const arriveBy = watch("arriveBy");
   const today = startOfDay(new Date());
+  const maxDate = latestForecastDate();
+  const unavailableModes = MODES.filter((mode) => !supportedModes.includes(mode.value)).map(
+    (mode) => mode.label.toLowerCase(),
+  );
+
+  // A next-day deadline only makes sense while a deadline time is entered.
+  useEffect(() => {
+    if (!arriveBy) setValue("arriveNextDay", false);
+  }, [arriveBy, setValue]);
 
   const useCurrentLocation = () => {
     setLocationMessage(null);
@@ -160,7 +173,7 @@ export function JourneyForm() {
           "origin",
           {
             name: "Current location",
-            display_name: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+            display_name: `Current location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
             latitude,
             longitude,
           },
@@ -285,8 +298,9 @@ export function JourneyForm() {
               <button
                 type="button"
                 aria-labelledby="date-label"
+                aria-describedby="date-range-hint"
                 className={cn(
-                  "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 text-left text-[15px] transition-shadow focus-visible:border-primary",
+                  "flex h-11 w-full min-w-0 items-center gap-2 rounded-xl border bg-card px-3 text-left text-[15px] transition-shadow focus-visible:border-primary sm:w-auto sm:flex-1",
                   errors.date && "border-destructive",
                 )}
               >
@@ -306,7 +320,7 @@ export function JourneyForm() {
                     setDateOpen(false);
                   }
                 }}
-                disabled={{ before: today }}
+                disabled={{ before: today, after: maxDate }}
               />
             </PopoverContent>
           </Popover>
@@ -324,7 +338,7 @@ export function JourneyForm() {
                   setValue("date", shortcut.day, { shouldValidate: formState.isSubmitted })
                 }
                 className={cn(
-                  "h-11 rounded-xl border px-3 text-sm font-medium transition-colors",
+                  "h-11 flex-1 rounded-xl border px-3 text-sm font-medium transition-colors sm:flex-none",
                   selected
                     ? "border-primary bg-primary/10 text-foreground"
                     : "bg-card text-muted-foreground hover:text-foreground",
@@ -335,6 +349,9 @@ export function JourneyForm() {
             );
           })}
         </div>
+        <p id="date-range-hint" className="mt-1.5 text-xs text-muted-foreground">
+          Forecasts cover today through {format(maxDate, "d MMM yyyy")}.
+        </p>
         <FieldError message={errors.date?.message} />
       </div>
 
@@ -397,6 +414,7 @@ export function JourneyForm() {
             <div
               role="radiogroup"
               aria-labelledby="mode-label"
+              aria-describedby={unavailableModes.length > 0 ? "mode-hint" : undefined}
               className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
             >
               {MODES.map((mode) => {
@@ -426,6 +444,12 @@ export function JourneyForm() {
                 );
               })}
             </div>
+            {unavailableModes.length > 0 && (
+              <p id="mode-hint" className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                Live analysis currently supports car journeys only; {unavailableModes.join(" and ")}{" "}
+                routing isn't available yet.
+              </p>
+            )}
           </div>
         )}
       />

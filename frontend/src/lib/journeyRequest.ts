@@ -1,9 +1,12 @@
-import { addDays, formatISO } from "date-fns";
+import { addDays, format, formatISO, startOfDay } from "date-fns";
 
 import type { JourneyRequest, LocationResult, TravelMode } from "@/types/journey";
 
 export const WINDOW_HOURS = 6;
 export const INTERVAL_MINUTES = 30;
+/** Matches the backend forecast horizon (now + 16 days, truncated to UTC midnight). */
+export const FORECAST_DAYS = 16;
+const PAST_GRACE_MS = 5 * 60_000;
 
 export interface PlannerValues {
   origin: LocationResult | null;
@@ -49,6 +52,60 @@ export function deadlineError(
 export function sameLocation(a: LocationResult | null, b: LocationResult | null): boolean {
   if (!a || !b) return false;
   return Math.abs(a.latitude - b.latitude) < 1e-4 && Math.abs(a.longitude - b.longitude) < 1e-4;
+}
+
+/** The exclusive UTC boundary used by the backend (`now + 16 days`, midnight UTC). */
+export function forecastHorizon(now: Date = new Date()): Date {
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + FORECAST_DAYS),
+  );
+}
+
+/** Same half-hour-to-hour rounding the backend applies to forecast lookup times. */
+export function nearestForecastHour(time: Date): Date {
+  return new Date(Math.floor((time.getTime() + 30 * 60_000) / 3_600_000) * 3_600_000);
+}
+
+/** Latest local calendar date whose departure window can still start in range. */
+export function latestForecastDate(now: Date = new Date()): Date {
+  const cutoff = forecastHorizon(now).getTime() - (WINDOW_HOURS * 60 + 30) * 60_000;
+  return startOfDay(new Date(cutoff));
+}
+
+export interface DepartureRangeIssue {
+  path: "date" | "departTime";
+  message: string;
+}
+
+/**
+ * Mirror the backend's cheap range checks so an impossible date or an already
+ * passed departure is caught in the planner instead of surfacing as an outage.
+ * Arrival-time horizon checks still happen on the server once the route is known.
+ */
+export function departureRangeError(
+  values: Pick<PlannerValues, "date" | "departTime">,
+  now: Date = new Date(),
+): DepartureRangeIssue | null {
+  if (!values.date || !isValidTime(values.departTime)) return null;
+  const departure = combineDateAndTime(values.date, values.departTime);
+  if (departure.getTime() < now.getTime() - PAST_GRACE_MS) {
+    if (departure.toDateString() === now.toDateString()) {
+      return {
+        path: "departTime",
+        message:
+          "That departure time has already passed today. Choose a later time or another date.",
+      };
+    }
+    return { path: "date", message: "Choose today or a future date." };
+  }
+  const lastDeparture = new Date(departure.getTime() + WINDOW_HOURS * 3_600_000);
+  if (nearestForecastHour(lastDeparture).getTime() >= forecastHorizon(now).getTime()) {
+    return {
+      path: "date",
+      message: `Forecasts cover today through ${format(latestForecastDate(now), "d MMM yyyy")}. Choose a departure within that range.`,
+    };
+  }
+  return null;
 }
 
 export function buildJourneyRequest(values: PlannerValues, timezone: string): JourneyRequest {

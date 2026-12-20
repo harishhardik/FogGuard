@@ -139,7 +139,7 @@ export function DepartureSimulator({
           >
             <AnimatedNumber
               value={selected.risk_score}
-              format={(value) => (value === null ? "—" : String(Math.round(value)))}
+              format={(value) => (value === null ? "—" : String(value))}
             />
             <span className="ml-1 text-sm font-normal tracking-normal text-muted-foreground">
               / 100

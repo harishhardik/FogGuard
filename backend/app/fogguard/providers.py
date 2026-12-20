@@ -80,8 +80,8 @@ class Providers:
             await asyncio.sleep(max(0, self.next_route - monotonic()))
             self.next_route = monotonic() + 1.01
 
-    async def get(self, url, params, ttl, road=False):
-        key = (url, tuple(sorted(params.items())))
+    async def get(self, url, params, ttl, road=False, cache_scope=None):
+        key = (url, tuple(sorted(params.items())), cache_scope)
         if key in self.cache:
             expiry, data = self.cache.pop(key)
             if monotonic() < expiry:
@@ -149,24 +149,58 @@ class Providers:
         results = sorted(
             data.get("results", []), key=lambda p: p.get("country_code") != "IN"
         )
-        return [
-            Place(
-                **p,
-                display_name=", ".join(
-                    dict.fromkeys(
-                        x for x in (p["name"], p.get("admin1"), p.get("country")) if x
-                    )
-                ),
+        places = []
+        seen = set()
+        for p in results:
+            identity = (
+                str(p.get("name", "")).strip().casefold(),
+                round(float(p["latitude"]), 4),
+                round(float(p["longitude"]), 4),
+                str(p.get("admin1") or "").strip().casefold(),
+                str(p.get("country") or "").strip().casefold(),
             )
-            for p in results[:8]
-        ]
+            if identity in seen:
+                continue
+            seen.add(identity)
+            label = ", ".join(
+                dict.fromkeys(
+                    str(x).strip()
+                    for x in (
+                        p["name"],
+                        p.get("admin2"),
+                        p.get("admin1"),
+                        p.get("country"),
+                    )
+                    if x and str(x).strip()
+                )
+            )
+            places.append((p, label))
+        counts = {}
+        for _, label in places:
+            counts[label] = counts.get(label, 0) + 1
+        output = []
+        for p, label in places[:8]:
+            if counts[label] > 1:
+                lat = float(p["latitude"])
+                lng = float(p["longitude"])
+                label = (
+                    f"{label} ({abs(lat):.2f}°{'N' if lat >= 0 else 'S'}, "
+                    f"{abs(lng):.2f}°{'E' if lng >= 0 else 'W'})"
+                )
+            output.append(Place(**p, display_name=label))
+        return output
+
+    def routing_url(self, mode):
+        if mode != "car":
+            raise Problem(422, "INVALID_REQUEST", f"{mode} routing is not supported.")
+        return routing
 
     async def road(self, j):
         coords = ";".join(
             f"{x:.6f},{y:.6f}" for x, y in (j.origin.point, j.destination.point)
         )
         data = await self.get(
-            f"{routing}/{coords}",
+            f"{self.routing_url(j.travel_mode)}/{coords}",
             {
                 "overview": "full",
                 "geometries": "geojson",
@@ -175,6 +209,7 @@ class Providers:
             },
             21600,
             True,
+            cache_scope=("route", j.travel_mode),
         )
         if data.get("code") in ("NoRoute", "NoSegment") or data.get("routes") == []:
             raise Problem(404, "NO_ROUTE", "Unable to find a road route.")

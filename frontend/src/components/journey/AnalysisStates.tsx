@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Check, CloudOff, Loader2, MapPinned, RefreshCw } from "lucide-react";
+import { Check, CloudOff, Loader2, MapPinned, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -91,6 +91,14 @@ function errorDetail(error: unknown): string {
   return "Something unexpected went wrong while requesting the analysis.";
 }
 
+function isInputError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.kind === "http" &&
+    (error.status === 400 || error.status === 422)
+  );
+}
+
 export function AnalysisUnavailable({
   error,
   onRetry,
@@ -102,32 +110,45 @@ export function AnalysisUnavailable({
   onDemo: () => void;
   retrying: boolean;
 }) {
+  const inputError = isInputError(error);
   return (
     <Centered>
       <span className="flex size-12 items-center justify-center rounded-2xl border bg-card shadow-soft">
-        <CloudOff className="size-5 text-muted-foreground" aria-hidden="true" />
+        {inputError ? (
+          <TriangleAlert className="size-5 text-risk-moderate" aria-hidden="true" />
+        ) : (
+          <CloudOff className="size-5 text-muted-foreground" aria-hidden="true" />
+        )}
       </span>
       <h1 className="mt-5 text-2xl font-semibold tracking-tight">
-        Live analysis is currently unavailable.
+        {inputError ? "Check your journey details" : "Live analysis is currently unavailable."}
       </h1>
       <p role="alert" className="mt-2 text-sm leading-6 text-muted-foreground">
         {errorDetail(error)}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Button onClick={onRetry} disabled={retrying} className="h-11 rounded-xl px-5">
-          <RefreshCw className={cn(retrying && "animate-spin")} />
-          Retry
-        </Button>
+        {inputError ? (
+          <Button asChild className="h-11 rounded-xl px-5">
+            <Link to="/">Edit journey details</Link>
+          </Button>
+        ) : (
+          <Button onClick={onRetry} disabled={retrying} className="h-11 rounded-xl px-5">
+            <RefreshCw className={cn(retrying && "animate-spin")} />
+            Retry
+          </Button>
+        )}
         <Button variant="outline" onClick={onDemo} className="h-11 rounded-xl px-5">
           Explore demo journey
         </Button>
       </div>
-      <Link
-        to="/"
-        className="mt-4 text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        Edit journey details
-      </Link>
+      {!inputError && (
+        <Link
+          to="/"
+          className="mt-4 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Edit journey details
+        </Link>
+      )}
       <p className="mt-6 text-xs text-muted-foreground">
         Sample data is never shown in place of a live forecast.
       </p>

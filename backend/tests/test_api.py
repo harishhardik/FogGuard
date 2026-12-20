@@ -11,7 +11,12 @@ url = "/journeys/analyze"
 
 async def test_health(client):
     r = await client.get("/health")
-    assert r.json() == {"status": "ok", "service": "fogguard-api", "version": "1.0.0"}
+    assert r.json() == {
+        "status": "ok",
+        "service": "fogguard-api",
+        "version": "1.0.0",
+        "travel_modes": ["car"],
+    }
     assert r.headers["x-request-id"]
 
 
@@ -32,6 +37,22 @@ async def test_search(client, state):
         r = await client.get("/locations/search?q=Delhi")
         assert r.json()["results"][0]["display_name"] == "Delhi, India"
     assert len(state["calls"]) == 1
+
+
+async def test_search_labels_and_dedupes(client, state):
+    state["search_results"] = [
+        dict(name="Delhi", latitude=28.61, longitude=77.21, country="India", admin1="Delhi", country_code="IN"),
+        dict(name="Delhi", latitude=28.61, longitude=77.21, country="India", admin1="Delhi", country_code="IN"),
+        dict(name="Delhi", latitude=28.70, longitude=77.10, country="India", admin1="Delhi", country_code="IN"),
+        dict(name="Delhi", latitude=28.61, longitude=77.21, country="United States", admin1="California", admin2="Alameda County", country_code="US"),
+    ]
+    results = (await client.get("/locations/search?q=Delhi")).json()["results"]
+    assert len(results) == 3
+    assert len({r["display_name"] for r in results}) == 3
+    assert results[0]["display_name"].startswith("Delhi, India (")
+    assert results[1]["display_name"].startswith("Delhi, India (")
+    assert results[0]["display_name"] != results[1]["display_name"]
+    assert "Alameda County" in results[2]["display_name"]
 
 
 async def test_empty(client, state):

@@ -274,12 +274,13 @@ function MethodologyPage() {
           </p>
         </Section>
 
-        <Section title="Running on AWS">
+        <Section title="Where analysis runs">
           <p>
-            The analysis runs in a separate service hosted on AWS. This app sends it your journey
-            details over a REST API and receives the route, the forecast for every checkpoint and
-            the compared departure times in one reply, so moving the time slider needs no further
-            requests.
+            The analysis runs in a separate Python service. It can run locally or be deployed on AWS
+            using Lambda, API Gateway and an optional DynamoDB forecast cache. This app sends it
+            your journey details over a REST API and receives the route, the forecast for every
+            checkpoint and the compared departure times in one reply, so moving the time slider
+            needs no further requests.
           </p>
           <p>
             The status indicator in the top bar shows whether the service can be reached. If it

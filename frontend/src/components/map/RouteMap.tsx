@@ -29,7 +29,7 @@ const ORIGIN_ICON = L.divIcon({
 });
 
 const DESTINATION_ICON = L.divIcon({
-  className: "fg-marker",
+  className: "fg-marker fg-destination-marker",
   iconSize: [32, 40],
   iconAnchor: [16, 38],
   html: `<svg viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path d="M16 39c7-9.5 12-15.6 12-22.5C28 9.6 22.6 4 16 4S4 9.6 4 16.5C4 23.400 9 29.500 16 39Z" fill="var(--primary)" stroke="var(--card)" stroke-width="2"/><circle cx="16" cy="16.500" r="4.500" fill="var(--card)"/></svg>`,
@@ -41,7 +41,7 @@ const FIT: L.FitBoundsOptions = { paddingTopLeft: [36, 56], paddingBottomRight: 
 function checkpointIcon(segment: RouteSegment, selected: boolean) {
   const size = selected ? "size-5 ring-4 ring-primary/30" : "size-3.5";
   return L.divIcon({
-    className: "fg-marker",
+    className: "fg-marker fg-checkpoint-marker",
     iconSize: [24, 24],
     iconAnchor: [12, 12],
     html: `<span class="flex size-6 items-center justify-center"><span class="block rounded-full border-2 border-card shadow transition-all ${size} ${riskMeta(segment.risk_level).bg}"></span></span>`,
@@ -225,7 +225,16 @@ export default function RouteMap({
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFullscreen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Escape closes the topmost layer first: let an open drawer/dialog handle it.
+      if (
+        document.querySelector(
+          '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+        )
+      ) {
+        return;
+      }
+      setFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -290,6 +299,7 @@ export default function RouteMap({
               icon={icon}
               title={segment.name}
               alt={`Checkpoint: ${segment.name}`}
+              zIndexOffset={500 + (segment.id === selectedId ? 100 : 0)}
               eventHandlers={{ click: () => onSelect(segment.id) }}
             >
               {labelIds.has(segment.id) && (
@@ -313,7 +323,7 @@ export default function RouteMap({
             icon={ORIGIN_ICON}
             title={`Start: ${first.name}`}
             alt={`Start: ${first.name}`}
-            zIndexOffset={500}
+            zIndexOffset={0}
             eventHandlers={{ click: () => onSelect(first.id) }}
           >
             {labelIds.has(first.id) && (
@@ -335,8 +345,9 @@ export default function RouteMap({
             icon={DESTINATION_ICON}
             title="Destination"
             alt="Destination"
-            zIndexOffset={600}
+            zIndexOffset={-500}
             interactive={false}
+            keyboard={false}
           />
         )}
       </MapContainer>

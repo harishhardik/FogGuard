@@ -34,6 +34,8 @@ async def client(state, monkeypatch):
                 raise httpx.ReadTimeout("timeout")
             return httpx.Response(state["error"], headers={"Retry-After": "5"}, json={})
         if "search" in req.url.path:
+            if state.get("search_results") is not None:
+                return httpx.Response(200, json={"results": state["search_results"]})
             place = dict(latitude=28, longitude=77, name="Delhi")
             return httpx.Response(
                 200,

@@ -5,7 +5,7 @@ import type {
   LocationSearchResponse,
 } from "@/types/journey";
 
-/** Base URL of the FogGuard REST API (separate Python service on AWS). */
+/** Base URL of the FogGuard REST API (separate Python service). */
 export const API_BASE_URL: string = (
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "http://localhost:3000"
 ).replace(/\/+$/, "");

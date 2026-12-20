@@ -117,7 +117,12 @@ async def upstream(task):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "fogguard-api", "version": "1.0.0"}
+    return {
+        "status": "ok",
+        "service": "fogguard-api",
+        "version": "1.0.0",
+        "travel_modes": ["car"],
+    }
 
 
 @app.get("/locations/search")

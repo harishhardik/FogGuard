@@ -1,4 +1,7 @@
+import httpx
 from app.fogguard.cache import SharedCache
+from app.fogguard.config import routing
+from app.fogguard.errors import Problem
 from app.fogguard.providers import Providers
 from app.fogguard.models import Journey
 from app.fogguard.engine import departures, analyze
@@ -9,6 +12,38 @@ from datetime import timedelta
 from pathlib import Path
 import json
 import pytest
+
+
+async def test_cache_scope_separates_route_modes():
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        return httpx.Response(200, json={"call": len(calls)})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as external:
+        provider = Providers(external)
+        car = await provider.get(
+            "https://test/data", {"q": "x"}, 60, cache_scope=("route", "car")
+        )
+        walking = await provider.get(
+            "https://test/data", {"q": "x"}, 60, cache_scope=("route", "walking")
+        )
+        again = await provider.get(
+            "https://test/data", {"q": "x"}, 60, cache_scope=("route", "car")
+        )
+    assert len(calls) == 2
+    assert car == again == {"call": 1}
+    assert walking == {"call": 2}
+
+
+def test_provider_routing_mode():
+    provider = Providers(None)
+    assert provider.routing_url("car") == routing
+    with pytest.raises(Problem) as error:
+        provider.routing_url("walking")
+    assert error.value.status == 422
+    assert error.value.detail["error"]["code"] == "INVALID_REQUEST"
 
 
 async def test_shared(monkeypatch):
@@ -35,7 +70,7 @@ async def test_shared(monkeypatch):
 async def test_optional_air(client, trip, monkeypatch, broken):
     original = Providers.get
 
-    async def mock(self, url, params, *args):
+    async def mock(self, url, params, *args, **kwargs):
         if "air-quality" in url:
             if broken:
                 return [{}]

@@ -1,8 +1,15 @@
+import { addDays, startOfDay } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { DEMO_JOURNEY, DEMO_REQUEST } from "@/data/demoJourney";
-import { tradeOff, unsuitableReason } from "@/lib/journeyInsights";
-import { buildJourneyRequest, deadlineError, valuesFromRequest } from "@/lib/journeyRequest";
+import { candidateStatusLabel, tradeOff, unsuitableReason } from "@/lib/journeyInsights";
+import {
+  buildJourneyRequest,
+  deadlineError,
+  departureRangeError,
+  latestForecastDate,
+  valuesFromRequest,
+} from "@/lib/journeyRequest";
 import { riskLevelFromScore } from "@/lib/risk";
 
 describe("risk categories", () => {
@@ -53,8 +60,63 @@ describe("arrival deadline", () => {
   });
 });
 
+describe("forecast date range", () => {
+  const now = new Date(2026, 11, 20, 12, 0, 0);
+
+  it("rejects a departure time that has already passed today", () => {
+    const issue = departureRangeError({ date: startOfDay(now), departTime: "06:00" }, now);
+    expect(issue?.path).toBe("departTime");
+    expect(issue?.message).toContain("already passed today");
+  });
+
+  it("rejects dates beyond the forecast horizon", () => {
+    const tooLate = addDays(latestForecastDate(now), 1);
+    const issue = departureRangeError({ date: tooLate, departTime: "06:00" }, now);
+    expect(issue?.path).toBe("date");
+    expect(issue?.message).toContain("Forecasts cover today through");
+  });
+
+  it("accepts a future departure inside the forecast window", () => {
+    const tomorrow = addDays(startOfDay(now), 1);
+    expect(departureRangeError({ date: tomorrow, departTime: "06:00" }, now)).toBeNull();
+  });
+});
+
+describe("candidate status labels", () => {
+  const [original] = DEMO_JOURNEY.candidates;
+  if (!original) throw Error("No sample candidate");
+
+  it("distinguishes deadline misses, missing coverage and partial data", () => {
+    const late = DEMO_JOURNEY.candidates.find((candidate) => !candidate.feasible);
+    expect(late && candidateStatusLabel(late, DEMO_JOURNEY.recommended_candidate_id)).toBe(
+      "Misses deadline",
+    );
+    expect(
+      candidateStatusLabel({ ...original, eligible: false }, DEMO_JOURNEY.recommended_candidate_id),
+    ).toBe("Insufficient forecast data");
+    expect(
+      candidateStatusLabel(
+        { ...original, coverage_pct: 93 },
+        DEMO_JOURNEY.recommended_candidate_id,
+      ),
+    ).toBe("Meets deadline \u00b7 partial data");
+    expect(candidateStatusLabel(original, DEMO_JOURNEY.recommended_candidate_id)).toBe(
+      "Meets deadline",
+    );
+  });
+});
+
 describe("demo journey", () => {
   const { candidates } = DEMO_JOURNEY;
+
+  it("matches the backend demo departures and recommendation", () => {
+    expect(candidates).toHaveLength(13);
+    expect(candidates[0]?.departure_time).toContain("T06:00:00");
+    expect(DEMO_JOURNEY.recommended_candidate_id).toBe("c9");
+    const recommended = candidates.find((candidate) => candidate.id === "c9");
+    expect(recommended?.departure_time).toContain("T10:00:00");
+    expect(DEMO_REQUEST.window_hours).toBe(6);
+  });
 
   it("has at least 9 departure candidates and 8 checkpoints", () => {
     expect(candidates.length).toBeGreaterThanOrEqual(9);
@@ -98,9 +160,10 @@ describe("demo journey", () => {
   });
 
   it("describes the trade-off against the planned departure", () => {
-    const [planned, , , , , later] = candidates;
+    const [planned] = candidates;
+    const later = candidates.find((candidate) => candidate.id === "c9");
     expect(planned && later && tradeOff(later, planned, "Asia/Kolkata")).toBe(
-      `Leaving 2 h 30 min later than 06:00 AM lowers the risk score from ${planned?.risk_score} to ${later?.risk_score} and moves your arrival to 11:45 AM.`,
+      `Leaving 4 h later than 06:00 AM lowers the risk score from ${planned?.risk_score} to ${later?.risk_score} and moves your arrival to 12:32 PM.`,
     );
   });
 });

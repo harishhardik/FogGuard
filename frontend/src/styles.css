@@ -252,6 +252,23 @@
   background: transparent;
   border: 0;
 }
+/* Checkpoint markers hit-test only their coloured dot so nearby endpoint
+   markers stay clickable, while Leaflet still receives the bubbled click. */
+.fg-checkpoint-marker.leaflet-interactive {
+  pointer-events: none !important;
+}
+.fg-checkpoint-marker.leaflet-interactive > span {
+  pointer-events: none;
+}
+.fg-checkpoint-marker.leaflet-interactive > span > span {
+  pointer-events: auto;
+}
+.fg-checkpoint-marker.leaflet-interactive:focus-visible {
+  outline: none;
+}
+.fg-checkpoint-marker.leaflet-interactive:focus-visible > span > span {
+  box-shadow: 0 0 0 3px var(--ring);
+}
 path.fg-casing {
   stroke: var(--card);
 }
