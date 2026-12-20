@@ -91,6 +91,7 @@ export function DepartureSimulator({
         <ol className="relative mt-3 h-12" aria-label="Departure options">
           {candidates.map((candidate, position) => {
             const left = candidates.length > 1 ? (position / (candidates.length - 1)) * 100 : 50;
+            const suitable = candidate.feasible && candidate.eligible !== false;
             const isRecommended = candidate.id === recommendedId;
             const isSelected = candidate.id === selected.id;
             const time = formatTime(candidate.departure_time, timezone);
@@ -103,7 +104,7 @@ export function DepartureSimulator({
                 <button
                   type="button"
                   onClick={() => onSelect(candidate.id)}
-                  aria-label={`${time}, ${riskMeta(candidate.risk_level).label} risk${isRecommended ? ", recommended" : ""}${candidate.feasible ? "" : ", not suitable"}`}
+                  aria-label={`${time}, ${riskMeta(candidate.risk_level).label} risk${isRecommended ? ", recommended" : ""}${suitable ? "" : ", not suitable"}`}
                   aria-current={isSelected}
                   className="flex w-7 flex-col items-center gap-1 rounded-md py-0.5"
                 >
@@ -115,7 +116,7 @@ export function DepartureSimulator({
                         aria-hidden="true"
                         className={cn(
                           "block size-2.5 rounded-full",
-                          candidate.feasible
+                          suitable
                             ? riskMeta(candidate.risk_level).bg
                             : "border-2 border-risk-unknown bg-transparent",
                         )}
@@ -129,7 +130,7 @@ export function DepartureSimulator({
                       !isSelected &&
                         (position % labelEvery !== 0 || Math.abs(position - index) === 1) &&
                         "invisible",
-                      !candidate.feasible && "line-through decoration-risk-unknown",
+                      !suitable && "line-through decoration-risk-unknown",
                     )}
                   >
                     {time.replace(/\s?(AM|PM)$/, "")}

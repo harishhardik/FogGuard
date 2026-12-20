@@ -121,7 +121,7 @@ export function JourneyForm() {
   const navigate = useNavigate();
   const startDemo = useStartDemo();
   const { health } = useApiHealth();
-  const supportedModes = health?.travel_modes ?? null;
+  const supportedModes: TravelMode[] = health?.travel_modes ?? ["car"];
 
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
@@ -186,6 +186,10 @@ export function JourneyForm() {
   };
 
   const onSubmit = (values: PlannerValues) => {
+    if (!supportedModes.includes(values.mode)) {
+      form.setError("mode", { message: "Choose a supported travel mode." });
+      return;
+    }
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const next: JourneySession = {
       mode: "live",
@@ -379,6 +383,7 @@ export function JourneyForm() {
           />
         </label>
       )}
+      <FieldError message={errors.mode?.message} />
       <FieldError message={errors.departTime?.message ?? errors.arriveBy?.message} />
 
       <Controller
@@ -395,7 +400,7 @@ export function JourneyForm() {
               className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
             >
               {MODES.map((mode) => {
-                const available = supportedModes === null || supportedModes.includes(mode.value);
+                const available = supportedModes.includes(mode.value);
                 const checked = field.value === mode.value;
                 return (
                   <button

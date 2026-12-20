@@ -110,7 +110,7 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
                 </button>
                 {isSelected && (
                   <div className="px-3 pt-1 pb-3">
-                    {segment.data_quality === "missing" ? (
+                    {segment.data_quality === "unavailable" ? (
                       <p className="text-sm text-muted-foreground">
                         No forecast is available for this checkpoint at this time, so it isn't
                         included in the risk score.

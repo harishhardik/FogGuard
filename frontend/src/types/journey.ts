@@ -6,7 +6,7 @@
 export type RiskLevel = "lower" | "moderate" | "high" | "severe" | "unknown";
 export type TravelMode = "car" | "motorcycle" | "walking";
 export type DataMode = "live" | "demo";
-export type DataQuality = "available" | "partial" | "missing";
+export type DataQuality = "available" | "partial" | "unavailable";
 export type RecommendationStatus = "recommended" | "no_feasible_window" | "insufficient_data";
 /** Optional: lets the backend mark a reading as measured rather than modelled. */
 export type ReadingType = "forecast" | "observation";
@@ -20,7 +20,7 @@ export interface HealthResponse {
   status: string;
   service: string;
   version: string;
-  /** Optional: travel modes the backend can analyse. All modes are offered when absent. */
+  /** Optional: travel modes the backend can analyse. Defaults to car when absent. */
   travel_modes?: TravelMode[];
 }
 
@@ -79,6 +79,7 @@ export interface DepartureCandidate {
   departure_time: string;
   arrival_time: string;
   feasible: boolean;
+  eligible?: boolean;
   risk_score: number | null;
   risk_level: RiskLevel;
   minimum_visibility_m: number | null;

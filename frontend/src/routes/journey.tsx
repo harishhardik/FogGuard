@@ -78,7 +78,7 @@ function JourneyPage() {
       if (!session) throw new Error("No journey selected");
       return fetchAnalysis(session, apiState === "online", signal);
     },
-    enabled: ready && !!session,
+    enabled: ready && !!session && (session.mode === "live" || apiState !== "checking"),
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     retry: false,
@@ -382,7 +382,7 @@ function Dashboard({
                   <RiskBadge level={selectedSegment.risk_level} />
                 </div>
               </DrawerHeader>
-              {selectedSegment.data_quality === "missing" ? (
+              {selectedSegment.data_quality === "unavailable" ? (
                 <p className="text-sm text-muted-foreground">
                   No forecast is available for this checkpoint at this time.
                 </p>

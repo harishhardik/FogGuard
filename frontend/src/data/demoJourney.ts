@@ -276,7 +276,7 @@ function buildSegment(
       risk_score: null,
       risk_level: "unknown",
       forecast_time: null,
-      data_quality: "missing",
+      data_quality: "unavailable",
     };
   }
 

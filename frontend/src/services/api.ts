@@ -61,6 +61,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
           const record = payload as Record<string, unknown>;
           const message = record["message"] ?? record["detail"] ?? record["error"];
           if (typeof message === "string") detail = message;
+          else if (
+            message &&
+            typeof message === "object" &&
+            "message" in message &&
+            typeof message.message === "string"
+          )
+            detail = message.message;
         }
       } catch {
         // The error body is optional.
@@ -89,10 +96,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 }
 
-function assertAnalysis(value: JourneyAnalysis): JourneyAnalysis {
+function assertAnalysis(
+  value: JourneyAnalysis,
+  expected: JourneyAnalysis["data_mode"],
+): JourneyAnalysis {
   const ok =
     value !== null &&
     typeof value === "object" &&
+    value.data_mode === expected &&
     Array.isArray(value.candidates) &&
     typeof value.route === "object" &&
     value.route !== null &&
@@ -135,11 +146,11 @@ export async function analyzeJourney(
     timeoutMs: 45_000,
     signal,
   });
-  return assertAnalysis(result);
+  return assertAnalysis(result, "live");
 }
 
 /** GET /journeys/demo — same structure as an analysis, with data_mode "demo". */
 export async function getDemoJourney(signal?: AbortSignal): Promise<JourneyAnalysis> {
   const result = await request<JourneyAnalysis>("/journeys/demo", { timeoutMs: 6_000, signal });
-  return assertAnalysis({ ...result, data_mode: "demo" });
+  return assertAnalysis(result, "demo");
 }

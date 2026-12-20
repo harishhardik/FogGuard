@@ -14,7 +14,7 @@ service on AWS, reached over REST.
 ```bash
 bun install
 cp .env.example .env      # then point VITE_API_BASE_URL at your backend
-bun run dev               # http://localhost:8080
+bun run dev               # http://localhost:5173
 ```
 
 | Command         | What it does                |
@@ -30,7 +30,19 @@ bun run dev               # http://localhost:8080
 | ------------------- | ----------------------- | ---------------------------- |
 | `VITE_API_BASE_URL` | `http://localhost:3000` | Base URL of the FogGuard API |
 
-The backend must allow cross-origin requests (CORS) from the frontend's origin.
+For the sibling FastAPI backend, run the following in separate PowerShell windows from WinterHack after installation.
+
+```powershell
+cd backend
+.\.venv\Scripts\python -m uvicorn app.main:app --port 3000 --no-access-log
+```
+
+```powershell
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open http://127.0.0.1:5173. Set VITE_API_BASE_URL in .env.local to http://127.0.0.1:3000 for local development. For deployment, use the HTTPS API URL and configure CORS for the frontend origin before building.
 
 ## Pages
 
@@ -56,13 +68,13 @@ Notes:
 
 - GeoJSON coordinates are `[longitude, latitude]`; they are converted for Leaflet in one place (`src/components/map/RouteMap.tsx`).
 - Weather values may be `null`, `risk_level` may be `"unknown"`, and `recommendation.status` may be `recommended`, `no_feasible_window` or `insufficient_data`.
-- Two optional additions are understood if the backend sends them: `travel_modes` on `/health` (unsupported modes are disabled in the form) and `reading_type: "observation"` on a segment (shown as a measured observation instead of a model forecast). Without them, all modes are offered and readings are labelled as model forecasts.
+- Two optional additions are understood if the backend sends them: `travel_modes` on `/health` (unsupported modes are disabled in the form) and `reading_type: "observation"` on a segment (shown as a measured observation instead of a model forecast). Without them, only car is offered and readings are labelled as model forecasts.
 
 ## Demo mode
 
 `src/data/demoJourney.ts` is a deterministic Delhi → Agra sample: 11 departure
 candidates and 8 checkpoints, generated from fixed parameters (no random values).
-It is only ever shown when the user opens the demo, and is always labelled
+It powers the home preview and the offline demo. The online demo uses /journeys/demo with 13 departure options. Both are labelled
 **Demo data**. A failed live request never falls back to it: the user sees
 "Live analysis is currently unavailable." with Retry and Explore demo journey.
 
