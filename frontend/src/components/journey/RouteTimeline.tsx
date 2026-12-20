@@ -16,14 +16,6 @@ interface RouteTimelineProps {
   onSelect: (id: string | null) => void;
 }
 
-const RISK_PHRASE: Record<string, string> = {
-  lower: "Lower visibility risk",
-  moderate: "Moderate visibility risk",
-  high: "High visibility risk",
-  severe: "Severe visibility risk",
-  unknown: "No forecast data",
-};
-
 export function RouteTimeline({ segments, timezone, selectedId, onSelect }: RouteTimelineProps) {
   const selectedRef = useRef<HTMLLIElement>(null);
 
@@ -34,14 +26,14 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
   }, [selectedId]);
 
   return (
-    <section aria-labelledby="timeline-title" className="surface p-5">
-      <h2 id="timeline-title" className="text-sm font-semibold">
+    <section aria-labelledby="timeline-title" className="border-b px-4 py-6 sm:px-6">
+      <h2 id="timeline-title" className="text-lg font-semibold tracking-tight">
         Route timeline
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="mt-0.5 text-sm text-muted-foreground">
         Conditions at each checkpoint for the time you're expected to reach it.
       </p>
-      <ol className="mt-4">
+      <ol className="mt-4 -mx-3">
         {segments.map((segment, index) => {
           const isSelected = segment.id === selectedId;
           const isLast = index === segments.length - 1;
@@ -51,13 +43,13 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
             <li
               key={segment.id}
               ref={isSelected ? selectedRef : undefined}
-              className="relative flex gap-3 pb-2 last:pb-0"
+              className="relative flex gap-1 pb-1 pl-3 last:pb-0"
             >
               {!isLast && (
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute top-9 bottom-0 left-[15px] w-0.5 rounded-full",
+                    "absolute top-10 -bottom-1 left-[27px] w-0.5 rounded-full",
                     segment.risk_level === "unknown"
                       ? "border-l-2 border-dashed border-risk-unknown"
                       : meta.bg,
@@ -83,7 +75,7 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
                   type="button"
                   aria-expanded={isSelected}
                   onClick={() => onSelect(isSelected ? null : segment.id)}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-secondary/60"
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-secondary/70"
                 >
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-baseline gap-x-2">
@@ -92,13 +84,12 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
                       </span>
                       <span className="truncate text-sm">{segment.name}</span>
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
-                      Visibility: {formatVisibility(segment.visibility_m)} ·{" "}
-                      {RISK_PHRASE[segment.risk_level] ?? "No forecast data"}
+                    <span className="mt-0.5 block text-[13px] text-muted-foreground tabular-nums">
+                      Visibility {formatVisibility(segment.visibility_m)}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <RiskBadge level={segment.risk_level} className="hidden sm:inline-flex" />
+                    <RiskBadge level={segment.risk_level} />
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
@@ -110,7 +101,7 @@ export function RouteTimeline({ segments, timezone, selectedId, onSelect }: Rout
                 </button>
                 {isSelected && (
                   <div className="px-3 pt-1 pb-3">
-                    {segment.data_quality === "unavailable" ? (
+                    {segment.data_quality === "missing" ? (
                       <p className="text-sm text-muted-foreground">
                         No forecast is available for this checkpoint at this time, so it isn't
                         included in the risk score.
