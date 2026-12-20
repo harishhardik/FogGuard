@@ -86,7 +86,18 @@ ruff check .
 ruff format --check .
 ```
 
-The mocked suite covers API responses, real fixture geometry, timing, scoring, deadlines, coverage, transport errors, cache expiry, CORS, proxy events and payload size. Live checks are opt-in through the HTTP commands above. On the development machine 41 tests passed, Ruff passed, SAM validated and built, and the TypeScript client passed strict checking. Local live Mangum requests with AQI took 4.0 s and 0.156 s for one initial and one repeated request. These are individual observations. Docker was unavailable for SAM local invocation. No frontend project was present for a production build.
+The mocked suite covers API responses, real fixture geometry, timing, scoring, deadlines, coverage, transport errors, cache expiry, CORS, proxy events and payload size. Live checks are opt-in through the HTTP commands above. On the development machine 41 backend tests passed, Ruff passed, SAM validated and built, and the TypeScript client passed strict checking. Local live Mangum requests with AQI took 4.0 s and 0.156 s for one initial and one repeated request. These are individual observations. Docker was unavailable for SAM local invocation. The sibling frontend passed 15 tests, type checking and its production build. Browser checks covered live autocomplete, route analysis, departure selection, deadline filtering and the separate demo.
+
+## Connected frontend
+
+The sibling React project uses its own client in `../frontend/src/services/api.ts`. Start the backend above and open a second PowerShell terminal from backend.
+
+```powershell
+cd ..\frontend
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Visit [the planner](http://127.0.0.1:5173). The local Vite environment points to http://127.0.0.1:3000. Use the demo button for simulated data or select both places from autocomplete and submit a future trip for live data. See the frontend README for dependency setup.
 
 ## Screenshots
 
