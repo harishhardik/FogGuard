@@ -1,0 +1,11 @@
+.env
+.venv/
+.samvenv/
+.aws-sam/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.log
+events/live.json
+node_modules/
+

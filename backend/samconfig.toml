@@ -1,0 +1,8 @@
+version = 0.1
+[default.global.parameters]
+region = "ap-south-1"
+[default.deploy.parameters]
+stack_name = "fogguard"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+
