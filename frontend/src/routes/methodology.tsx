@@ -41,7 +41,7 @@ const STAGES = [
   {
     number: "03",
     title: "Risk calculation",
-    text: "Forecast visibility, humidity, temperature and precipitation at each checkpoint are turned into a relative score from 0 to 100. The stretch scores are then combined into one score for the journey.",
+    text: "Visibility drives the score from 0 to 100. Humidity, the temperature–dew point spread and fog weather codes can add up to 10 points. The stretch scores are then combined into one score for the journey.",
   },
   {
     number: "04",

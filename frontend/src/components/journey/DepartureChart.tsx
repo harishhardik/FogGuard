@@ -51,7 +51,7 @@ const BANDS: { from: number; to: number; level: RiskLevel }[] = [
 
 function statusLabel(candidate: DepartureCandidate, recommendedId: string | null): string {
   if (candidate.id === recommendedId) return "Recommended";
-  if (!candidate.feasible) return "Not suitable";
+  if (!candidate.feasible || candidate.eligible === false) return "Not suitable";
   if (candidate.coverage_pct !== null && candidate.coverage_pct < 100) return "Partial data";
   return "Suitable";
 }
@@ -225,7 +225,8 @@ export function DepartureChart({
                   className={cn(
                     "cursor-pointer tabular-nums",
                     isRecommended && "bg-primary/[0.06]",
-                    !candidate.feasible && "text-muted-foreground",
+                    (!candidate.feasible || candidate.eligible === false) &&
+                      "text-muted-foreground",
                   )}
                 >
                   <TableCell className="font-medium">

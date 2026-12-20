@@ -44,6 +44,9 @@ export function unsuitableReason(
   deadline: string | null,
   timezone: string,
 ): string | null {
+  if (candidate.feasible && candidate.eligible === false) {
+    return "This departure has insufficient forecast coverage for a recommendation.";
+  }
   if (candidate.feasible) return null;
   if (deadline) {
     const late = minutesBetween(deadline, candidate.arrival_time);
@@ -67,8 +70,13 @@ export function tradeOff(
   const direction = shift >= 0 ? "later" : "earlier";
   const lead = `Leaving ${formatDuration(shift)} ${direction} than ${formatTime(original.departure_time, timezone)}`;
   const arrival = `moves your arrival to ${formatTime(selected.arrival_time, timezone)}`;
-  if (selected.risk_score === null || original.risk_score === null) {
-    return `${lead} ${arrival}. A risk score isn't available for this comparison.`;
+  if (
+    (original.feasible && original.eligible === false) ||
+    (selected.feasible && selected.eligible === false) ||
+    selected.risk_score === null ||
+    original.risk_score === null
+  ) {
+    return `${lead} ${arrival}. There isn’t enough forecast data to compare scores.`;
   }
   if (selected.risk_score === original.risk_score) {
     return `${lead} keeps the risk score at ${selected.risk_score} and ${arrival}.`;
