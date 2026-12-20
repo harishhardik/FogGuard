@@ -17,7 +17,7 @@ import type { RouteSegment } from "@/types/journey";
 const QUALITY_LABEL: Record<string, string> = {
   available: "Available",
   partial: "Partial",
-  missing: "Missing",
+  unavailable: "Unavailable",
 };
 
 export function dataQualityLabel(segment: RouteSegment): string {
@@ -72,7 +72,7 @@ export function SegmentMetrics({
         />
         <Metric icon={Cloud} label="Condition" value={weatherLabel(segment.weather_code)} />
         {segment.aqi !== null && (
-          <Metric icon={Gauge} label="Air quality" value={`${Math.round(segment.aqi)} AQI`} />
+          <Metric icon={Gauge} label="US AQI" value={`${Math.round(segment.aqi)} AQI`} />
         )}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
