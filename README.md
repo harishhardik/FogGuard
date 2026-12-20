@@ -1,29 +1,14 @@
-# FogGuard | Intelligent Winter Journey Planner
+# FogGuard · Intelligent Winter Journey Planner
 
-**See beyond the fog.** Compare departure times using the visibility expected along your route when you reach each stretch of road.
+**When should you leave Delhi to reach Agra by 1 PM if morning fog is clearing?** FogGuard compares visibility along the road at the time you expect to reach each checkpoint. Change your departure time to see which stretches improve and how much time you have left before your deadline.
 
-[Winter Hacks 2026](https://www.wemakedevs.org/aws/winter) · **Team Deploy Or Die** · [GitHub](https://github.com/harishhardik/FogGuard)
+**Team Deploy Or Die** · [AWS Winter Hacks 2026](https://www.wemakedevs.org/aws/winter) · [Repository](https://github.com/harishhardik/FogGuard)
 
-[Try the demo](#try-the-demo) · [How it works](#how-it-works) · [AWS architecture](#aws-architecture) · [API](#api) · [Testing](#testing)
+[Quick start](#quick-start) · [Demo](#delhi-to-agra) · [Scoring](#scoring) · [AWS](#aws-architecture) · [API](#api) · [Testing](#testing) · [Troubleshooting](#troubleshooting)
 
-## The problem
+## Quick start
 
-A driver leaving Delhi at 6 AM may reach a fog-prone stretch two hours later. A forecast for Delhi at 6 AM tells the driver little about visibility on that stretch at 8 AM. Waiting for fog to clear can help, but the driver may also have a deadline.
-
-FogGuard lets travellers compare those trade-offs. Each departure has its own checkpoint arrival times, visibility estimates and arrival time at the destination. The map highlights the stretches that deserve attention even when the overall score looks favourable.
-
-## Project status
-
-| Component | Availability |
-| --- | --- |
-| Web app | The [frontend](frontend/) includes an interactive sample journey, map, comparison tools and a typed REST client. |
-| Python analysis | The separate contribution packages contain the visibility scoring module and 11 unit tests. Copy their backend and docs folders into the repository root to run them. |
-| Live journey service | Requires a separately running API. The routing, forecast and optimization workflow below specifies the intended integration. |
-| AWS | The target design uses AWS SAM, API Gateway and Lambda. The reviewed frontend branch does not include a deployment template or a verified cloud endpoint. |
-
-## Try the demo
-
-Install [Bun](https://bun.sh/) and Git. Run the following in a terminal.
+The built-in demo works without AWS credentials or a running Python service. Install [Bun](https://bun.sh/) and Git, then run the following commands.
 
 ```bash
 git clone https://github.com/harishhardik/FogGuard.git
@@ -32,14 +17,26 @@ bun install
 bun run dev
 ```
 
-Open the local address printed by Vite. Select the **Delhi → Agra** demo. The built-in journey uses fixed sample forecasts and requires no live analysis service. Map tiles require internet access.
+Open the local URL printed by Vite and choose the Delhi → Agra demo. Map tiles require an internet connection. Look for the **Demo data** label. If live analysis fails, you can retry or open the demo.
 
-1. Start with **6 AM** and inspect the colour-coded road segments. Select a checkpoint to see its expected arrival time and visibility.
-2. Move the departure slider. Compare the map, minimum visibility, overall score and estimated arrival across **11 departure options and 8 checkpoints**.
-3. Check the **1 PM** deadline. With an illustrative travel time of 3 hours 15 minutes, a 9:30 AM departure arrives at 12:45 PM. A 10 AM departure misses the deadline by 15 minutes.
-4. Open the recommendation to see what changed and how much time remains before the deadline.
+## Delhi to Agra
 
-The demo uses [fixed inputs](frontend/src/data/demoJourney.ts). Live request failures are surfaced separately. A sample journey should always carry the **Demo data** label.
+The [frontend sample](frontend/src/data/demoJourney.ts) compares **11 departures across 8 checkpoints**. Each trip takes 3 hours 15 minutes. All times below are IST and all visibility readings are simulated.
+
+| Leave | Arrive | Minimum visibility | Score (0–100) | Deadline margin |
+| --- | --- | ---: | ---: | --- |
+| 6:00 AM | 9:15 AM | 120 m | 70 · High | 3 h 45 min early |
+| 8:00 AM | 11:15 AM | 650 m | 34 · Moderate | 1 h 45 min early |
+| **8:30 AM** | **11:45 AM** | **1,520 m** | **21 · Lower** | **1 h 15 min early** |
+| 9:30 AM | 12:45 PM | 2,400 m | 14 · Lower | 15 min early |
+| 10:00 AM | 1:15 PM | 2,400 m | 14 · Lower | 15 min late |
+
+**Why 8:30 AM?** It is the earliest departure in the lower risk band that meets the deadline. Leaving at 9:30 AM reduces the sample score by seven more points but costs an hour of arrival margin. The 10 AM option misses the deadline.
+
+Try moving the slider between these times. Select the same checkpoint on the map each time and compare its arrival time and visibility. The trip duration stays fixed so you can see the effect of the changing forecast.
+
+> [!IMPORTANT]
+> The scores are experimental planning indicators. They cannot predict accidents or guarantee safe travel. Local fog can change quickly, and traffic can shift arrival times. Follow official advisories, closures and conditions on the road.
 
 ## Features
 
@@ -52,6 +49,19 @@ The demo uses [fixed inputs](frontend/src/data/demoJourney.ts). Live request fai
 
 ## How it works
 
+The web app has two data paths. The demo can use bundled data. A custom journey needs a compatible API.
+
+```mermaid
+flowchart TD
+    A[Journey planner] --> B{Data source}
+    B -->|Demo| C[Fixed sample journey]
+    B -->|Live| D[Journey API]
+    D -->|Response| E[Compare departure times]
+    C --> E
+    D -->|Unavailable| F[Retry or choose demo]
+    E --> G[Check route segments and deadline]
+```
+
 ### From road geometry to departure options
 
 The full live workflow is designed to work as follows.
@@ -63,9 +73,13 @@ The full live workflow is designed to work as follows.
 5. **Score each option.** Match the expected arrival at each checkpoint to a forecast. Show unavailable readings explicitly.
 6. **Recommend a window.** Filter out missed deadlines and inadequate coverage. Compare remaining scores and favour earlier departures when conditions are similar. Explain the choice using the actual differences in visibility, score and arrival time.
 
-The demo selects the earliest feasible option in the lower risk band, then falls back to the first feasible option. The Python calculation below evaluates one departure at a time. A live optimizer must compare the results across departures.
+## Scoring
 
-### Python visibility scoring
+The frontend sample averages the mean and maximum checkpoint scores with equal weight. It selects the first feasible departure below 25, or the first feasible departure if none falls below 25.
+
+The separate Python module evaluates one departure at a time. Its duration weighting and coverage rules differ from the sample, so identical readings can produce different scores.
+
+### Python reference calculation
 
 The standalone module, `backend/app/services/fog_analysis.py`, accepts ordered legs with durations in minutes and timezone-aware visibility forecasts in metres. It chooses the closest forecast within 30 minutes of each checkpoint arrival. Ties favour the earlier reading.
 
@@ -87,11 +101,11 @@ If less than 90% of travel time has visibility data, the module returns an unkno
 | 75–100 | Severe |
 | Missing | Unknown |
 
-These experimental scores are planning indicators. They do not measure accident probability or certify road safety. Forecasts can miss local fog, and traffic can change arrival times. Follow official advisories, closures and actual road conditions.
+**Worked example.** Suppose 10 minutes score 100 and the next 30 minutes score 0. The weighted mean is 25, the worst score is 100 and 25% of covered minutes score at least 50. The result rounds to 51 (high). The short stretch with poor visibility still affects the overall result.
 
 ### Run a sample calculation
 
-After adding the Python module, run this example from the repository root with Python 3.10 or newer. It uses synthetic readings and only the standard library.
+After copying the separate analysis package into the repository root, check that `backend/app/services/fog_analysis.py` exists. Then run this example from the repository root with Python 3.10 or newer. It uses synthetic readings and only the standard library.
 
 ```python
 from datetime import datetime, timedelta
@@ -113,28 +127,26 @@ for departure in (start, start + timedelta(hours=1)):
 
 ## AWS architecture
 
-The proposed deployment keeps the client independent of the Python computation. The browser calls one API. Lambda coordinates external services and runs the analysis.
+The [AWS SAM template](backend/template.yaml) defines an HTTP API and a Python 3.12 Lambda function with 768 MB of memory and a 28-second timeout. The diagram shows the intended request path.
 
 ```mermaid
 flowchart TD
-    UI[React web app] -->|HTTPS| API[Amazon API Gateway]
-    API --> L[AWS Lambda with FastAPI and Mangum]
-    L --> G[Open-Meteo geocoding]
-    L --> R[OSRM road routing]
-    L --> W[Open-Meteo forecasts]
-    L --> E[Python scoring and departure comparison]
-    E --> L
-    L --> C[Amazon CloudWatch logs]
+    UI[React client] --> GW[Amazon API Gateway HTTP API]
+    GW --> L[AWS Lambda]
+    L --> API[FastAPI via Mangum]
+    API --> G[Open-Meteo location and weather data]
+    API --> R[OSRM road routes]
+    API --> E[Checkpoint scoring and departure comparison]
 ```
 
-- **AWS SAM** defines the function, HTTP routes and configuration in a template and supports local Lambda testing.
-- **API Gateway** exposes the REST endpoints and allows the frontend origin through CORS.
-- **Lambda** runs the Python handler. A Mangum adapter connects API Gateway events to FastAPI.
-- **CloudWatch** can record timings and provider failures. Avoid logging precise journey coordinates.
+> [!NOTE]
+> At [revision 1fa0e00](https://github.com/harishhardik/FogGuard/tree/1fa0e0051d6533dc8041d6d23647e9eeb39f0227), the template points to `backend/app/` and `handler.handler`, but the application source is absent. Add the FastAPI app and Lambda handler before running the backend commands. The separate scoring module does not provide these entry points. Cloud deployment is unverified.
+
+The template allows local frontend origins on port 5173 by default. Adjust `Origins` for your actual frontend address. Air quality is disabled by default, and shared caching is optional. See the [backend guide](backend/README.md) for service configuration.
 
 ### Live service setup
 
-The following commands apply once the backend includes `requirements.txt`, the FastAPI app at `app.main:app`, a Lambda handler and `template.yaml`. The standalone scoring module alone does not start an HTTP server.
+Required entry points are `backend/app/main.py` (FastAPI object `app`) and `backend/app/handler.py` (Lambda function `handler`).
 
 From the repository root in Windows PowerShell, use Python 3.12 for the planned service.
 
@@ -211,9 +223,17 @@ After adding both Python packages, run the unit suite from the repository root.
 python -m unittest discover -s backend/tests -v
 ```
 
-The 11 Python tests cover interpolation, score ordering, category boundaries, midnight rollover, duration weighting, stale and missing readings, coverage thresholds, invalid routes, timezone validation and departure changes. They do not exercise external APIs or AWS.
+The 11 standalone Python tests cover interpolation, score ordering, category boundaries, midnight rollover, duration weighting, stale and missing readings, coverage thresholds, invalid routes, timezone validation and departure changes. They do not exercise external APIs or AWS.
 
-Before recording a live demo, verify a successful analysis, an impossible deadline, a missing forecast and a disconnected backend. Show the actual AWS execution path used for the submission.
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Demo works but location search fails | Check the API base URL and `/health`. The bundled demo is independent of the search endpoint. |
+| Browser blocks a request | Match the frontend scheme, hostname and port to the API’s allowed origins. Restart Vite after editing `.env`. |
+| SAM cannot find the handler | Verify both entry points and run SAM from `backend/`. |
+| Map tiles are blank | Check network access to the tile provider and leave map attribution visible. |
+| No recommended departure | Check whether any arrival meets the deadline and whether enough of the route has forecast data. |
 
 ## Technology
 
@@ -235,5 +255,3 @@ Before recording a live demo, verify a successful analysis, an impossible deadli
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The live design uses OSRM and Open-Meteo. Review provider attribution and usage terms before public deployment.
-
-**AI-assisted development** — ChatGPT helped draft the project specification, sample Python analysis, tests and documentation. The project workflow also includes Lovable for frontend design and Codex for backend development.
