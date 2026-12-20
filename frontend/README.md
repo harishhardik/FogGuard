@@ -28,9 +28,38 @@ bun run dev               # http://localhost:5173
 
 | Variable            | Default                 | Purpose                      |
 | ------------------- | ----------------------- | ---------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:3000` | Base URL of the FogGuard API |
+| `VITE_API_BASE_URL` | AWS API Gateway URL     | Base URL of the FogGuard API |
 
-For the sibling FastAPI backend, run the following in separate PowerShell windows from WinterHack after installation.
+For local development with the sibling FastAPI backend, set `VITE_API_BASE_URL=http://127.0.0.1:3000` in `.env.local`. Production builds require this variable to be an HTTPS URL; Amplify sets it to the deployed API Gateway endpoint.
+
+## AWS Amplify Hosting
+
+The TanStack Start build runs in SPA mode and writes its static shell to
+`dist/client/index.html`. Amplify must publish `frontend/dist/client`, not
+`frontend/dist` or `frontend/dist/server`.
+
+The repository-root `amplify.yml` contains the monorepo build settings for
+Amplify Hosting. The root `amplify.jsonc` additionally configures the SPA
+fallback for current Amplify deployments. For an existing Amplify Hosting app,
+set its monorepo app root to `frontend` (and `AMPLIFY_MONOREPO_APP_ROOT=frontend`
+if the console does not set it automatically), then add
+`VITE_API_BASE_URL=https://l5hez067a8.execute-api.ap-south-1.amazonaws.com` to
+the app's build environment if it is not already provided by the build spec.
+The equivalent legacy Hosting rewrite is `/<*>` to `/index.html` with status
+`200`; place it after any more-specific rewrite rules.
+
+The deployed API must also allow the exact frontend origin
+`https://fogguard-l1tjzo.amplify.app` for browser requests. The existing
+`backend/samconfig.toml` now includes it in the SAM `Origins` parameter; the
+live API will not use this change until the backend stack is redeployed and its
+change set is reviewed.
+
+Do not deploy the `dist/server` output: the frontend uses no server functions
+or server-only route loaders, and its route data calls the API Gateway directly
+from the browser.
+
+For local development with the sibling FastAPI backend, run these in separate
+PowerShell windows from the repository root after installing backend dependencies.
 
 ```powershell
 cd backend

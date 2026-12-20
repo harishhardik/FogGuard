@@ -1,18 +1,33 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({
-  resolve: {
-    tsconfigPaths: true,
-  },
-  plugins: [
-    tanstackStart({
-      // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-      server: { entry: "server" },
-    }),
-    react(),
-    tailwindcss(),
-  ],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const apiBaseUrl = env["VITE_API_BASE_URL"];
+
+  if (mode === "production" && (!apiBaseUrl || !apiBaseUrl.startsWith("https://"))) {
+    throw new Error("Production builds require VITE_API_BASE_URL to be an HTTPS URL.");
+  }
+
+  return {
+    resolve: {
+      tsconfigPaths: true,
+    },
+    plugins: [
+      tanstackStart({
+        server: { entry: "server" },
+        spa: {
+          enabled: true,
+          maskPath: "/",
+          prerender: {
+            outputPath: "/index",
+          },
+        },
+      }),
+      react(),
+      tailwindcss(),
+    ],
+  };
 });

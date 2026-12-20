@@ -1,0 +1,22 @@
+version: 1
+applications:
+  - appRoot: frontend
+    env:
+      variables:
+        VITE_API_BASE_URL: https://l5hez067a8.execute-api.ap-south-1.amazonaws.com
+    frontend:
+      buildPath: /
+      phases:
+        preBuild:
+          commands:
+            - npm install --prefix frontend --no-audit --no-fund
+        build:
+          commands:
+            - npm run build --prefix frontend
+      artifacts:
+        baseDirectory: frontend/dist/client
+        files:
+          - "**/*"
+      cache:
+        paths:
+          - frontend/node_modules/**/*

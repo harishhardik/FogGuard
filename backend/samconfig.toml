@@ -5,4 +5,8 @@ region = "ap-south-1"
 stack_name = "fogguard"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+s3_prefix = "fogguard"
+parameter_overrides = "EnableAqi=\"0\" CacheTable=\"\" Origins=\"http://localhost:5173,http://127.0.0.1:5173,https://fogguard-l1tjzo.amplify.app\" RoutingUrl=\"https://router.project-osrm.org/route/v1/driving\" RiskPolicy=\"{}\""
+image_repositories = []
 

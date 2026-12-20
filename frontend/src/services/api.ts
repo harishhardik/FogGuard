@@ -7,7 +7,8 @@ import type {
 
 /** Base URL of the FogGuard REST API (separate Python service). */
 export const API_BASE_URL: string = (
-  (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "http://localhost:3000"
+  (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ??
+  (import.meta.env.DEV ? "http://localhost:3000" : "")
 ).replace(/\/+$/, "");
 
 export type ApiErrorKind = "network" | "timeout" | "http" | "invalid_response";
