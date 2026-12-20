@@ -1,0 +1,19 @@
+{
+  "version": "2.0",
+  "routeKey": "ANY /{proxy+}",
+  "rawPath": "/journeys/demo",
+  "rawQueryString": "",
+  "headers": {
+    "host": "localhost"
+  },
+  "requestContext": {
+    "stage": "$default",
+    "http": {
+      "method": "GET",
+      "path": "/journeys/demo",
+      "sourceIp": "127.0.0.1",
+      "protocol": "HTTP/1.1"
+    }
+  },
+  "isBase64Encoded": false
+}
