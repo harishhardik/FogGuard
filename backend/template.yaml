@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FogGuard winter journey API
+Parameters:
+  EnableAqi:
+    Type: String
+    AllowedValues: ['0','1']
+    Default: '0'
+  CacheTable:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([a-zA-Z0-9_.-]{3,255})?$'
+  Origins:
+    Type: CommaDelimitedList
+    Default: 'http://localhost:5173,http://127.0.0.1:5173'
+  RoutingUrl:
+    Type: String
+    Default: https://router.project-osrm.org/route/v1/driving
+  RiskPolicy:
+    Type: String
+    Default: '{}'
+Conditions:
+  SharedCache: !Not [!Equals [!Ref CacheTable, '']]
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: FogGuard
+          version: '1.0.0'
+        paths: {}
+      CorsConfiguration:
+        AllowOrigins: !Ref Origins
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [Content-Type, X-Request-ID]
+        ExposeHeaders: [X-Request-ID]
+  JourneyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: app/
+      Handler: handler.handler
+      Runtime: python3.12
+      Timeout: 28
+      MemorySize: 768
+      Policies:
+        - !If
+          - SharedCache
+          - Statement:
+              - Effect: Allow
+                Action: ['dynamodb:GetItem','dynamodb:PutItem']
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${CacheTable}'
+          - !Ref AWS::NoValue
+      Environment:
+        Variables:
+          ENABLE_AQI: !Ref EnableAqi
+          CACHE_TABLE: !Ref CacheTable
+          CORS_ORIGINS: !Join [',', !Ref Origins]
+          ROUTING_URL: !Ref RoutingUrl
+          RISK_POLICY: !Ref RiskPolicy
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: ANY
+            PayloadFormatVersion: '2.0'
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+

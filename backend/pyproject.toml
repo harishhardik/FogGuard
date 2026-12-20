@@ -1,0 +1,9 @@
+[tool.ruff]
+target-version="py312"
+extend-exclude=[".samvenv",".aws-sam"]
+
+[tool.pytest.ini_options]
+pythonpath=["."]
+testpaths=["tests"]
+asyncio_mode="auto"
+
